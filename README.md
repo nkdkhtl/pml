@@ -66,6 +66,7 @@ python -m pytest
 | [Cấu trúc mã nguồn](docs/code-structure.md) | Cây tệp, import nội bộ và thứ tự đọc code |
 | [Hướng dẫn từng module](docs/module-guide.md) | Vai trò, đầu vào, đầu ra và lỗi của từng hàm |
 | [Luồng dữ liệu](docs/data-flow.md) | Shape, kiểu dữ liệu, cấu hình và schema tệp đầu ra |
+| [Tiền xử lý từ A đến Z](docs/preprocessing-guide.md) | Toàn bộ chuỗi từ ảnh gốc đến 403 đặc trưng, số đo thật, lý do thiết kế, câu hỏi vấn đáp |
 | [Giải thích tách vùng](docs/segmentation-explained.md) | Từng bước khoanh lá, vùng nghi tổn thương và giới hạn |
 | [Danh mục đặc trưng](docs/feature-catalog.md) | Cách tính và tên theo thứ tự của 403 cột |
 | [Câu hỏi khi bảo vệ](docs/faq.md) | Các quyết định thiết kế và cách đọc kết quả |

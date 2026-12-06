@@ -31,6 +31,6 @@ Lab tách độ sáng `L` khỏi hai trục màu `a` và `b`. Ví dụ, hai vùn
 | Dọn vùng nhỏ qua `remove_tiny_lesions` | Bỏ vùng 4 liên thông dưới `LESION_MIN_REGION_PIXELS` = 3. Dùng `remove_small_objects` với `max_size` = 2 nếu thư viện hỗ trợ, nếu không dùng `min_size` = 3. | Những vết thật nhỏ hoặc bị đứt đoạn sau khi thu nhỏ có thể bị xóa. |
 | Giữ vùng hợp lệ và kiểm tra diện tích qua `build_lesion_roi_mask`, `compute_lesion_features` | Lấy giao vùng nghi tổn thương với lá, loại lóa rồi chia số pixel còn lại cho diện tích lá. Nếu nhỏ hơn `LESION_MIN_AREA_RATIO` = 0,01, đặt `LESION_FEATURE_COUNT` = 135 giá trị vùng này bằng 0. | Vết bệnh nhỏ có thể rơi dưới ngưỡng, nên vector của ảnh chỉ còn tín hiệu toàn lá. |
 
-Trong kết quả đã ghi nhận, 44 ảnh có khối vùng nghi tổn thương bằng 0, gồm `brown_spot` 1, `cercospora` 2, `healthy` 12, `leaf_miner` 8 và `rust` 21. Vùng khoanh được là giả thuyết theo màu và chưa có mặt nạ gán tay để kiểm chứng. [Hạn chế và kết quả](evaluation-results.md#hạn-chế)
+Trên 1.006 ảnh train, 37 ảnh có khối vùng nghi tổn thương bằng 0, gồm `brown_spot` 1, `cercospora` 2, `healthy` 9, `leaf_miner` 6 và `rust` 19. Vùng khoanh được là giả thuyết theo màu và chưa có mặt nạ gán tay để kiểm chứng. [Hạn chế và kết quả](evaluation-results.md#hạn-chế)
 
 [Ngưỡng lóa và ảnh đầu vào](../src/coffee_leaf/preprocessing/image.py) · [Ngưỡng và thuật toán tách vùng](../src/coffee_leaf/preprocessing/segmentation.py) · [Tạo vùng hợp lệ](../src/coffee_leaf/features/masks.py) · [Ngưỡng khi ghép đặc trưng](../src/coffee_leaf/features/extractor.py)
