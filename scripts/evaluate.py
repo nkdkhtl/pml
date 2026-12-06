@@ -122,7 +122,7 @@ def score_candidates(test_data, selected_candidate_name, model_dir):
         results.append({
             "model_name": model_name,
             "class_weight": class_weight or "none",
-            "selected_by_cv": candidate_name == selected_candidate_name,
+            "selected_by_val": candidate_name == selected_candidate_name,
             **cv_scores[candidate_name],
             **test_scores,
         })
@@ -142,7 +142,7 @@ def write_test_results(results, model_dir):
 
 
 def write_test_diagnostics(results, test_data, model_dir):
-    selected_result = next(result for result in results if result["selected_by_cv"])
+    selected_result = next(result for result in results if result["selected_by_val"])
     label_ids = test_data["label_ids"]
     class_names = test_data["label_names"]
     class_ids = np.arange(class_names.size)
@@ -163,17 +163,18 @@ def write_test_diagnostics(results, test_data, model_dir):
 
 def print_test_summary(results, class_names, confusion_counts):
     print(
-        f"{'model':<16} {'class_weight':<13} {'selected':>8} {'train_acc':>9} {'val_acc':>8} {'test_acc':>8} "
-        f"{'train_f1':>8} {'val_f1':>8} {'test_f1':>8}"
+        f"{'model':<16} {'class_weight':<13} {'selected':>8} {'train_acc':>9} {'cv_acc':>8} {'val_acc':>8} "
+        f"{'test_acc':>8} {'train_f1':>8} {'cv_f1':>8} {'val_f1':>8} {'test_f1':>8}"
     )
     for result in results:
-        selected = str(result["selected_by_cv"])
+        selected = str(result["selected_by_val"])
         print(
             f"{result['model_name']:<16} {result['class_weight']:<13} {selected:>8} "
-            f"{result['train_accuracy']:>9.3f} {result['cv_accuracy']:>8.3f} {result['test_accuracy']:>8.3f} "
-            f"{result['train_macro_f1']:>8.3f} {result['cv_macro_f1']:>8.3f} {result['test_macro_f1']:>8.3f}"
+            f"{result['train_accuracy']:>9.3f} {result['cv_accuracy']:>8.3f} {result['val_accuracy']:>8.3f} "
+            f"{result['test_accuracy']:>8.3f} {result['train_macro_f1']:>8.3f} {result['cv_macro_f1']:>8.3f} "
+            f"{result['val_macro_f1']:>8.3f} {result['test_macro_f1']:>8.3f}"
         )
-    print("Test confusion matrix (selected by CV)")
+    print("Test confusion matrix (selected by val)")
     train.print_confusion_matrix(class_names, confusion_counts)
 
 

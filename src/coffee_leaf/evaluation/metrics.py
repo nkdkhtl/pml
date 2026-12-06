@@ -16,9 +16,14 @@ CV_SCORE_RESULT_KEYS = (
     ("cv_std", "std_test_f1_macro"),
 )
 
-CV_SCORE_COLUMNS = ("train_accuracy", "cv_accuracy", "train_macro_f1", "best_cv_macro_f1")
-TEST_SCORE_COLUMNS = ("train_accuracy", "cv_accuracy", "test_accuracy", "train_macro_f1", "cv_macro_f1", "test_macro_f1")
-TEST_RESULT_COLUMNS = ("model_name", "class_weight", "selected_by_cv") + TEST_SCORE_COLUMNS
+VAL_METRIC_COLUMNS = ("val_accuracy", "val_macro_f1")
+
+CV_SCORE_COLUMNS = ("train_accuracy", "cv_accuracy", "train_macro_f1", "best_cv_macro_f1") + VAL_METRIC_COLUMNS
+TEST_SCORE_COLUMNS = (
+    "train_accuracy", "cv_accuracy", "val_accuracy", "test_accuracy",
+    "train_macro_f1", "cv_macro_f1", "val_macro_f1", "test_macro_f1",
+)
+TEST_RESULT_COLUMNS = ("model_name", "class_weight", "selected_by_val") + TEST_SCORE_COLUMNS
 
 
 def summarize_candidate(model_name, class_weight, search, fit_seconds):
@@ -47,13 +52,14 @@ def format_cv_summary_row(candidate):
         "class_weight": class_weight,
         "best_params": json.dumps(candidate["best_params"], sort_keys=True, allow_nan=False),
     }
-    for metric_name in CV_METRIC_COLUMNS:
+    for metric_name in CV_METRIC_COLUMNS + VAL_METRIC_COLUMNS:
         summary_row[metric_name] = f"{candidate[metric_name]:.4f}"
     return summary_row
 
 
 def get_candidate_rank(candidate):
-    return candidate["best_cv_macro_f1"], -candidate["cv_std"]
+    # Chọn theo macro-F1 trên tập val; hòa thì xét macro-F1 CV, rồi thứ tự ứng viên.
+    return candidate["val_macro_f1"], candidate["best_cv_macro_f1"]
 
 
 def select_best_candidate(candidates):

@@ -55,7 +55,7 @@ Hàm `split_train_test` dùng `train_test_split` của scikit-learn, phân tần
 | `rust` | 349 | 116 |
 | **Tổng** | **1.006** | **336** |
 
-Dùng 5 fold phân tầng theo nhóm ảnh với seed `42` trong 1.006 ảnh train để chọn cấu hình. `StandardScaler` và mô hình được fit trên phần train của từng fold. Tập 336 ảnh test dành cho báo cáo sau khi chốt mô hình. [Cấu hình dự án](../configs/default.yaml)
+Khi huấn luyện, `scripts/train.py` tách tiếp 20% của 1.006 ảnh train làm validation, phân tầng theo nhãn, seed `42`: còn 804 ảnh train (`brown_spot` 207, `cercospora` 81, `healthy` 85, `leaf_miner` 152, `rust` 279) và 202 ảnh validation (52, 21, 21, 38, 70). Dùng 5 fold phân tầng theo nhóm ảnh trong 804 ảnh train để chọn tham số, validation để chọn mô hình. `StandardScaler` và mô hình được fit trên phần train của từng fold. Tập 336 ảnh test dành cho báo cáo sau khi chốt mô hình. [Quy tắc chọn](model-training.md#train-validation-test-và-quy-tắc-chọn) [Cấu hình dự án](../configs/default.yaml)
 
 ## Hạn chế
 

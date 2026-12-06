@@ -6,10 +6,13 @@ from time import perf_counter
 
 import numpy as np
 from sklearn import __version__ as SKLEARN_VERSION
+from sklearn.base import clone
+from sklearn.model_selection import train_test_split
 
 from coffee_leaf.config import load_config
 from coffee_leaf.evaluation.metrics import (
     CV_METRIC_COLUMNS,
+    VAL_METRIC_COLUMNS,
     build_confusion_matrix_table,
     build_per_class_table,
     compute_accuracy_and_macro_f1,
@@ -26,6 +29,7 @@ from coffee_leaf.models.search import build_cv_predictions, build_parameter_grid
 CONFIG_PATH = Path("configs/default.yaml")
 TRAINING_DATA_PATH = Path("data/processed/features_train.npz")
 TRAINING_ARRAY_NAMES = ("features", "label_ids", "image_ids", "label_names", "feature_names")
+SAMPLE_ARRAY_NAMES = ("features", "label_ids", "image_ids")
 EXPECTED_FEATURE_COUNT = 403
 
 CANDIDATE_OPTIONS = (
@@ -33,11 +37,13 @@ CANDIDATE_OPTIONS = (
     ("decision_tree", None), ("decision_tree", "balanced"),
 )
 
-CV_SUMMARY_COLUMNS = ("model_name", "class_weight", "best_params") + CV_METRIC_COLUMNS
+CV_SUMMARY_COLUMNS = ("model_name", "class_weight", "best_params") + CV_METRIC_COLUMNS + VAL_METRIC_COLUMNS
 
 CV_SUMMARY_FILENAME = "cv_results.csv"
 CV_CONFUSION_MATRIX_FILENAME = "cv_confusion_matrix.csv"
 CV_PER_CLASS_FILENAME = "cv_per_class.csv"
+VAL_CONFUSION_MATRIX_FILENAME = "val_confusion_matrix.csv"
+VAL_PER_CLASS_FILENAME = "val_per_class.csv"
 BEST_MODEL_FILENAME = "best_model.joblib"
 BEST_MODEL_INFO_FILENAME = "best_model_info.json"
 
@@ -85,6 +91,26 @@ def validate_label_names(label_names, label_by_code):
         raise ValueError("Training label_names must match label_by_code in label ID order.")
 
 
+def split_validation(training_data, configuration):
+    row_indices = np.arange(training_data["label_ids"].size)
+    train_rows, val_rows = train_test_split(
+        row_indices,
+        test_size=configuration["val_size"],
+        random_state=configuration["seed"],
+        stratify=training_data["label_ids"],
+    )
+    train_part = {}
+    val_part = {}
+    for array_name, values in training_data.items():
+        if array_name in SAMPLE_ARRAY_NAMES:
+            train_part[array_name] = values[train_rows]
+            val_part[array_name] = values[val_rows]
+        else:
+            train_part[array_name] = values
+            val_part[array_name] = values
+    return train_part, val_part
+
+
 def build_candidate_parameter_grids(configuration):
     return {
         "svm": build_parameter_grid("svm", configuration),
@@ -116,6 +142,24 @@ def train_candidate_models(training_data, parameter_grids, configuration=None):
     return candidates
 
 
+def score_on_validation(candidates, val_data):
+    class_ids = np.arange(val_data["label_names"].size)
+    for candidate in candidates:
+        predictions = candidate["best_estimator"].predict(val_data["features"])
+        accuracy, macro_f1 = compute_accuracy_and_macro_f1(val_data["label_ids"], predictions, class_ids)
+        candidate["val_accuracy"] = float(accuracy)
+        candidate["val_macro_f1"] = float(macro_f1)
+
+
+def refit_on_train_and_val(candidates, all_training_data):
+    # Choices are fixed by CV and validation; refitting only lets each candidate learn from all 1,006 images.
+    for candidate in candidates:
+        refit_pipeline = clone(candidate["best_estimator"])
+        refit_pipeline.fit(all_training_data["features"], all_training_data["label_ids"])
+        candidate["best_estimator"] = refit_pipeline
+    print(f"Refit {len(candidates)} candidates on {all_training_data['label_ids'].size} train+validation rows")
+
+
 def write_cv_summary(candidates, model_dir):
     if len(candidates) != len(CANDIDATE_OPTIONS):
         raise ValueError("The CV summary requires four candidates.")
@@ -133,20 +177,22 @@ def write_cv_summary(candidates, model_dir):
 
 def print_training_summary(candidates):
     print(
-        f"{'model':<16} {'class_weight':<13} {'train_acc':>9} {'val_acc(train_cv_mean)':>22} "
-        f"{'train_f1':>8} {'val_f1(train_cv_mean)':>22} {'gap_f1':>8}"
+        f"{'model':<16} {'class_weight':<13} {'train_acc':>9} {'cv_acc':>8} {'val_acc':>8} "
+        f"{'train_f1':>8} {'cv_f1':>8} {'val_f1':>8} {'gap_f1':>8}"
     )
     for candidate in candidates:
         model_name = candidate["model_name"]
         class_weight = candidate["class_weight"] or "none"
         train_accuracy = candidate["train_accuracy"]
         cv_accuracy = candidate["cv_accuracy"]
+        val_accuracy = candidate["val_accuracy"]
         train_macro_f1 = candidate["train_macro_f1"]
         cv_macro_f1 = candidate["best_cv_macro_f1"]
-        gap_macro_f1 = train_macro_f1 - cv_macro_f1
+        val_macro_f1 = candidate["val_macro_f1"]
+        gap_macro_f1 = train_macro_f1 - val_macro_f1
         print(
-            f"{model_name:<16} {class_weight:<13} {train_accuracy:>9.3f} {cv_accuracy:>22.3f} "
-            f"{train_macro_f1:>8.3f} {cv_macro_f1:>22.3f} {gap_macro_f1:>8.3f}"
+            f"{model_name:<16} {class_weight:<13} {train_accuracy:>9.3f} {cv_accuracy:>8.3f} {val_accuracy:>8.3f} "
+            f"{train_macro_f1:>8.3f} {cv_macro_f1:>8.3f} {val_macro_f1:>8.3f} {gap_macro_f1:>8.3f}"
         )
 
 
@@ -158,17 +204,20 @@ def write_per_class_file(path, per_class_table):
     per_class_table.to_csv(path, index=False, encoding="utf-8", float_format="%.4f", lineterminator="\r\n")
 
 
-def save_cv_diagnostic_files(model_dir, confusion_table, per_class_table):
+def save_cv_diagnostic_files(
+    model_dir, confusion_table, per_class_table,
+    confusion_filename=CV_CONFUSION_MATRIX_FILENAME, per_class_filename=CV_PER_CLASS_FILENAME,
+):
     model_directory = Path(model_dir)
     model_directory.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=model_directory) as temporary_directory:
         staged_directory = Path(temporary_directory)
-        confusion_path = staged_directory / CV_CONFUSION_MATRIX_FILENAME
-        per_class_path = staged_directory / CV_PER_CLASS_FILENAME
+        confusion_path = staged_directory / confusion_filename
+        per_class_path = staged_directory / per_class_filename
         write_confusion_matrix_file(confusion_path, confusion_table)
         write_per_class_file(per_class_path, per_class_table)
-        confusion_path.replace(model_directory / CV_CONFUSION_MATRIX_FILENAME)
-        per_class_path.replace(model_directory / CV_PER_CLASS_FILENAME)
+        confusion_path.replace(model_directory / confusion_filename)
+        per_class_path.replace(model_directory / per_class_filename)
 
 
 def print_confusion_matrix(class_names, confusion_counts):
@@ -199,6 +248,20 @@ def write_cv_diagnostics(best_candidate, training_data, configuration, model_dir
     print_confusion_matrix(class_names, confusion_table.to_numpy())
 
 
+def write_val_diagnostics(best_candidate, val_data, model_dir):
+    label_ids = val_data["label_ids"]
+    class_names = val_data["label_names"]
+    class_ids = np.arange(class_names.size)
+    predictions = best_candidate["best_estimator"].predict(val_data["features"])
+    confusion_table = build_confusion_matrix_table(label_ids, predictions, class_ids, class_names)
+    per_class_table = build_per_class_table(label_ids, predictions, class_ids, class_names)
+    save_cv_diagnostic_files(
+        model_dir, confusion_table, per_class_table, VAL_CONFUSION_MATRIX_FILENAME, VAL_PER_CLASS_FILENAME,
+    )
+    print(f"Validation accuracy={best_candidate['val_accuracy']:.4f} macro_f1={best_candidate['val_macro_f1']:.4f}")
+    print_confusion_matrix(class_names, confusion_table.to_numpy())
+
+
 def build_best_model_info(best_candidate, training_data):
     best_model = best_candidate["best_estimator"]
     class_names = training_data["label_names"][best_model.classes_]
@@ -212,8 +275,11 @@ def build_best_model_info(best_candidate, training_data):
         "train_macro_f1": best_candidate["train_macro_f1"],
         "train_accuracy": best_candidate["train_accuracy"],
         "cv_accuracy": best_candidate["cv_accuracy"],
+        "val_accuracy": best_candidate["val_accuracy"],
+        "val_macro_f1": best_candidate["val_macro_f1"],
         "feature_count": feature_count,
         "train_rows": train_rows,
+        "refit_on_train_val": True,
         "class_names": class_names.tolist(),
         "sklearn_version": SKLEARN_VERSION,
     }
@@ -257,15 +323,20 @@ def save_candidate_models(candidates, model_dir):
 
 def main():
     configuration = load_config(CONFIG_PATH)
-    training_data = load_training_data()
-    validate_label_names(training_data["label_names"], configuration["label_by_code"])
+    all_training_data = load_training_data()
+    validate_label_names(all_training_data["label_names"], configuration["label_by_code"])
+    training_data, val_data = split_validation(all_training_data, configuration)
+    print(f"Train rows={training_data['label_ids'].size} validation rows={val_data['label_ids'].size}")
     candidates = train_candidate_models(training_data, build_candidate_parameter_grids(configuration), configuration)
+    score_on_validation(candidates, val_data)
     write_cv_summary(candidates, configuration["model_dir"])
     print_training_summary(candidates)
     best_candidate = select_best_candidate(candidates)
     write_cv_diagnostics(best_candidate, training_data, configuration, configuration["model_dir"])
+    write_val_diagnostics(best_candidate, val_data, configuration["model_dir"])
+    refit_on_train_and_val(candidates, all_training_data)
     save_candidate_models(candidates, configuration["model_dir"])
-    save_best_model(best_candidate, configuration["model_dir"], training_data)
+    save_best_model(best_candidate, configuration["model_dir"], all_training_data)
 
 
 if __name__ == "__main__":

@@ -18,28 +18,28 @@ from coffee_leaf.models.persistence import save_model
 from scripts import feature_importance
 
 
-def build_cv_results(none_score, none_std, balanced_score, balanced_std):
+def build_cv_results(none_val, none_cv, balanced_val, balanced_cv):
     candidates = [
-        ("svm", "none", 0.99, 0.01),
-        ("decision_tree", "balanced", balanced_score, balanced_std),
-        ("decision_tree", "none", none_score, none_std),
+        ("svm", "none", 0.99, 0.99),
+        ("decision_tree", "balanced", balanced_val, balanced_cv),
+        ("decision_tree", "none", none_val, none_cv),
     ]
-    columns = ["model_name", "class_weight", "best_cv_macro_f1", "cv_std"]
+    columns = ["model_name", "class_weight", "val_macro_f1", "best_cv_macro_f1"]
     return pd.DataFrame(candidates, columns=columns)
 
 
-@pytest.mark.parametrize(("none_score", "none_std", "balanced_score", "balanced_std", "expected_name"), [
-    (0.80, 0.10, 0.78, 0.01, "decision_tree_none"),
-    (0.80, 0.10, 0.80, 0.02, "decision_tree_balanced"),
-    (0.80, 0.02, 0.80, 0.02, "decision_tree_none"),
+@pytest.mark.parametrize(("none_val", "none_cv", "balanced_val", "balanced_cv", "expected_name"), [
+    (0.80, 0.70, 0.78, 0.75, "decision_tree_none"),
+    (0.80, 0.70, 0.80, 0.72, "decision_tree_balanced"),
+    (0.80, 0.70, 0.80, 0.70, "decision_tree_none"),
 ])
-def test_select_best_tree_name_ranks_tree_rows(none_score, none_std, balanced_score, balanced_std, expected_name):
-    cv_results = build_cv_results(none_score, none_std, balanced_score, balanced_std)
+def test_select_best_tree_name_ranks_tree_rows(none_val, none_cv, balanced_val, balanced_cv, expected_name):
+    cv_results = build_cv_results(none_val, none_cv, balanced_val, balanced_cv)
     assert select_best_tree_name(cv_results) == expected_name
 
 
 def test_select_best_tree_name_rejects_missing_tree():
-    cv_results = build_cv_results(0.80, 0.10, 0.78, 0.02)
+    cv_results = build_cv_results(0.80, 0.70, 0.78, 0.72)
     with pytest.raises(ValueError, match="do not contain a Decision Tree"):
         select_best_tree_name(cv_results.iloc[:1])
 
@@ -140,7 +140,7 @@ def test_load_feature_metadata_only_reads_requested_arrays(tmp_path):
 
 
 def test_load_best_tree_pipeline_uses_cv_name(tmp_path):
-    cv_results = build_cv_results(0.80, 0.02, 0.80, 0.01)
+    cv_results = build_cv_results(0.80, 0.70, 0.80, 0.72)
     cv_results.to_csv(tmp_path / "cv_results.csv", index=False)
     pipeline = fit_tree_pipeline(5)
     save_model(pipeline, tmp_path / "candidates" / "decision_tree_balanced.joblib")

@@ -47,11 +47,11 @@ python -m pytest
 
 ## Kết quả chính từ Colab
 
-1. Tập dữ liệu dùng 1.342 ảnh, gồm 1.006 train và 336 test. Mỗi ảnh có 403 đặc trưng.
-2. SVM `balanced` được chọn bằng CV với macro-F1 trung bình 0,821.
-3. Trên test, mô hình được chọn đạt accuracy 0,860 và macro-F1 0,828.
-4. `cercospora` có F1 thấp nhất cả trong CV và trên test, lần lượt 0,5784 và 0,6076.
-5. Với cây `decision_tree_none`, nhóm màu chiếm 0,717 tổng độ quan trọng đặc trưng.
+1. Tập dữ liệu dùng 1.342 ảnh, chia thành 804 train, 202 validation và 336 test. Mỗi ảnh có 403 đặc trưng.
+2. Tham số được chọn bằng CV 5 fold trên tập train. SVM `none` (`C` = 10, `gamma` = 0,001) được chọn bằng validation với macro-F1 0,838, sau đó học lại trên 1.006 ảnh train cộng validation.
+3. Trên test, mô hình được chọn đạt accuracy 0,851 và macro-F1 0,807.
+4. `cercospora` có F1 thấp nhất trên CV, validation và test, lần lượt 0,507, 0,595 và 0,559. Lớp này hay bị nhầm sang `rust`.
+5. Với cây `decision_tree_none`, nhóm màu chiếm 0,760 tổng độ quan trọng đặc trưng.
 
 ## Tài liệu
 

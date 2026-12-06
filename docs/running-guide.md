@@ -30,17 +30,18 @@ Sau khi trích đặc trưng, từ thư mục gốc chạy `python scripts/run_e
 
 ## Trên Colab
 
-Chép vào thư mục dự án trên Google Drive các đường dẫn `scripts/`, `src/`, `configs/`, `requirements.txt`, `pyproject.toml`, `notebooks/02_train_colab.ipynb` và hai tệp `data/processed/features_train.npz`, `data/processed/features_test.npz`. Khi code đổi, cập nhật trọn `scripts/`, `src/` và notebook để các bản cùng phiên bản. Cập nhật cấu hình và tệp cài đặt nếu chúng thay đổi. Huấn luyện và đánh giá đọc các tệp đặc trưng, nên các bước này không cần chép ảnh gốc lên Drive.
+Chép vào thư mục dự án trên Google Drive các đường dẫn `scripts/`, `src/`, `configs/`, `requirements.txt`, `pyproject.toml`, `notebooks/02_train_colab.ipynb` và tệp `data/raw/leaf.zip` (1.342 ảnh cộng `dataset.csv`, nén từ `data/raw/leaf/`). Mục 4 của notebook giải nén ảnh và trích đặc trưng ngay trên Colab. Nếu đã trích đặc trưng ở máy, chép hai tệp `data/processed/features_train.npz`, `data/processed/features_test.npz` thay cho `leaf.zip` và bỏ qua mục 4. Khi code đổi, cập nhật trọn `scripts/`, `src/` và notebook để các bản cùng phiên bản. Cập nhật cấu hình và tệp cài đặt nếu chúng thay đổi.
 
 | Mục notebook | Thao tác |
 | --- | --- |
 | 1. Kết nối Google Drive | Mount Drive và cấp quyền theo lời nhắc của Colab. |
-| 2. Vào thư mục dự án | Đặt `PROJECT_DIR` tới thư mục trên Drive và kiểm tra notebook thấy tệp đặc trưng train. |
+| 2. Vào thư mục dự án | Đặt `PROJECT_DIR` tới thư mục trên Drive và kiểm tra notebook thấy `leaf.zip` hoặc tệp đặc trưng train. |
 | 3. Cài đặt | Chạy ô ghim scikit-learn `1.9.1` và cài package editable từ gốc dự án. |
-| 4. Huấn luyện | Chạy `scripts/train.py` để chọn ứng viên bằng CV và lưu đủ bốn pipeline. |
-| 5–6. Xem kết quả và biểu đồ | Đọc CSV và vẽ biểu đồ CV từ `models/artifacts/`. |
-| 7. Đánh giá test | Sau khi chốt ứng viên, chạy `scripts/evaluate.py` và đọc báo cáo test. |
-| 8. Độ quan trọng đặc trưng | Chạy `scripts/feature_importance.py`, đọc bảng và vẽ biểu đồ của cây được chọn theo CV. |
+| 4. Giải nén ảnh và trích đặc trưng | Giải nén `leaf.zip` ra `/content/raw`, tạo cấu hình tạm chỉ đổi `data_root`, rồi chạy `extract_features.main`. Ghi hai tệp `features_*.npz` vào Drive. |
+| 5. Huấn luyện | Chạy `scripts/train.py`. Script tách 202 ảnh validation từ 1.006 ảnh train, chọn tham số bằng CV trên 804 ảnh còn lại, chọn ứng viên bằng validation và lưu đủ bốn pipeline. |
+| 6–7. Xem kết quả và biểu đồ | Đọc CSV và vẽ biểu đồ CV từ `models/artifacts/`. |
+| 8. Đánh giá test | Sau khi chốt ứng viên, chạy `scripts/evaluate.py` và đọc báo cáo test. |
+| 9. Độ quan trọng đặc trưng | Chạy `scripts/feature_importance.py`, đọc bảng và vẽ biểu đồ của cây được chọn theo validation. |
 
 CSV, JSON và pipeline được ghi vào `models/artifacts/` bên trong dự án trên Drive. Các ô biểu đồ ghi PNG vào `models/artifacts/figures/`. [Notebook Colab](../notebooks/02_train_colab.ipynb) · [Danh sách tệp kết quả](model-training.md)
 
@@ -50,5 +51,5 @@ Chạy huấn luyện trước, hoặc chép kết quả huấn luyện từ Dri
 
 | Lệnh từ thư mục gốc | Đầu vào cần có | Đầu ra |
 | --- | --- | --- |
-| `python scripts/evaluate.py` | `data/processed/features_test.npz`, `cv_results.csv`, `best_model_info.json` và đủ bốn pipeline trong `candidates/` | `test_results.csv`, `test_confusion_matrix.csv`, `test_per_class.csv` |
+| `python scripts/evaluate.py` | `data/processed/features_test.npz`, `cv_results.csv` có cột `val_accuracy` và `val_macro_f1` (do `train.py` bản hiện tại ghi), `best_model_info.json` và đủ bốn pipeline trong `candidates/` | `test_results.csv`, `test_confusion_matrix.csv`, `test_per_class.csv` |
 | `python scripts/feature_importance.py` | Metadata trong `data/processed/features_train.npz`, `cv_results.csv` và pipeline cây được chọn trong `candidates/` | `tree_feature_importance.csv` và ba bảng tổng hợp theo nhóm, vùng, nhóm–vùng |

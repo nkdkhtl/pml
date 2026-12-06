@@ -235,10 +235,10 @@ Tính chỉ số dùng chung cho CV và test, xếp hạng ứng viên và đị
 | Hàm | Vai trò | Đầu vào | Đầu ra | Khi nào có `ValueError` |
 | --- | --- | --- | --- | --- |
 | `summarize_candidate` | Lấy điểm tại cấu hình được chọn trong grid search. | Tên mô hình, trọng số, search đã fit, thời gian. | Dict ứng viên, tham số, estimator và điểm. | Có điểm hoặc thời gian không hữu hạn. |
-| `format_cv_summary_row` | Đổi None thành none, mã hóa tham số JSON và định dạng điểm 4 chữ số. | Dict ứng viên. | Dict một dòng CV. | JSON chứa số không hữu hạn. |
-| `get_candidate_rank` | Dựng khóa xếp hạng theo điểm CV rồi độ lệch chuẩn. | Dict ứng viên. | Cặp (macro-F1 CV, độ lệch chuẩn đổi dấu). | — |
+| `format_cv_summary_row` | Đổi None thành none, mã hóa tham số JSON và định dạng điểm CV và validation 4 chữ số. | Dict ứng viên. | Dict một dòng CV. | JSON chứa số không hữu hạn. |
+| `get_candidate_rank` | Dựng khóa xếp hạng theo điểm validation rồi điểm CV. | Dict ứng viên. | Cặp (macro-F1 validation, macro-F1 CV). | — |
 | `select_best_candidate` | Lấy ứng viên lớn nhất theo khóa xếp hạng, giữ thứ tự khi hòa hoàn toàn. | Danh sách ứng viên. | Dict ứng viên được chọn. | Danh sách rỗng. |
-| `read_cv_score_row` | Ép bốn điểm CV sang float và đổi tên trường macro-F1 CV. | Một dòng CSV ở dạng dict. | Dict bốn điểm. | Giá trị không chuyển được sang float hoặc không hữu hạn. |
+| `read_cv_score_row` | Ép bốn điểm CV và hai điểm validation sang float, đổi tên trường macro-F1 CV. | Một dòng CSV ở dạng dict. | Dict sáu điểm. | Giá trị không chuyển được sang float hoặc không hữu hạn. |
 | `format_test_result_row` | Giữ các cột kết quả và định dạng điểm 4 chữ số. | Dict kết quả của ứng viên. | Dict một dòng test. | — |
 | `compute_accuracy_and_macro_f1` | Tính accuracy và F1 trung bình đều theo các lớp truyền vào. | Nhãn thật, nhãn dự đoán, ID các lớp. | Cặp điểm. | Nhãn không hợp lệ theo kiểm tra của scikit-learn. |
 | `build_confusion_matrix_table` | Đếm thật–dự đoán và gắn tên hàng theo đúng thứ tự lớp. | Hai dãy nhãn, ID lớp, tên lớp. | DataFrame số nguyên với index actual_class. | Scikit-learn hoặc pandas báo lỗi với nhãn hoặc shape không tương thích. |
@@ -246,11 +246,11 @@ Tính chỉ số dùng chung cho CV và test, xếp hạng ứng viên và đị
 
 ### `src/coffee_leaf/evaluation/feature_importance.py`
 
-Chọn cây bằng CV và nhóm độ quan trọng của các cột. [Mã nguồn](../src/coffee_leaf/evaluation/feature_importance.py)
+Chọn cây bằng validation và nhóm độ quan trọng của các cột. [Mã nguồn](../src/coffee_leaf/evaluation/feature_importance.py)
 
 | Hàm | Vai trò | Đầu vào | Đầu ra | Khi nào có `ValueError` |
 | --- | --- | --- | --- | --- |
-| `select_best_tree_name` | Xếp hạng các cây theo macro-F1 CV, độ lệch chuẩn rồi ưu tiên none. | DataFrame CV. | Tên ứng viên cây. | Thiếu cột hoặc ứng viên cây, trọng số ngoài quy ước, hay điểm không hợp lệ hoặc không hữu hạn. |
+| `select_best_tree_name` | Xếp hạng các cây theo macro-F1 validation, macro-F1 CV rồi ưu tiên none. | DataFrame CV. | Tên ứng viên cây. | Thiếu cột hoặc ứng viên cây, trọng số ngoài quy ước, hay điểm không hợp lệ hoặc không hữu hạn. |
 | `find_tree_classifier` | Tìm bước DecisionTreeClassifier đầu tiên trong pipeline. | Pipeline. | Bộ phân loại cây. | Pipeline không có bước cây tương ứng. |
 | `extract_tree_importances` | Lấy bản sao vector độ quan trọng của cây đã fit. | Pipeline, số cột kỳ vọng. | Vector độ quan trọng. | Thiếu cây, cây chưa fit, sai shape, có số âm, số không hữu hạn hoặc tổng lệch 1 quá ngưỡng. |
 | `build_feature_table` | Ghép metadata với số đo và sắp giảm ổn định. | Tên, nhóm, vùng và độ quan trọng. | DataFrame feature_name, group, region, importance. | Bốn dãy không có cùng độ dài. |
@@ -310,9 +310,9 @@ Trình tự `main` là `load_config` → `load_samples` → `get_worker_count` �
 
 ### `scripts/train.py`
 
-Huấn luyện bốn pipeline trên train, chọn theo CV và lưu báo cáo, mô hình. [Mã nguồn](../scripts/train.py)
+Tách validation từ train, huấn luyện bốn pipeline trên phần train, chọn theo validation và lưu báo cáo, mô hình. [Mã nguồn](../scripts/train.py)
 
-Trình tự `main` là `load_config` → `load_training_data` → `validate_label_names` → `build_candidate_parameter_grids` → `train_candidate_models` → `write_cv_summary` → `print_training_summary` → `select_best_candidate` → `write_cv_diagnostics` → `save_candidate_models` → `save_best_model`.
+Trình tự `main` là `load_config` → `load_training_data` → `validate_label_names` → `split_validation` → `build_candidate_parameter_grids` → `train_candidate_models` → `score_on_validation` → `write_cv_summary` → `print_training_summary` → `select_best_candidate` → `write_cv_diagnostics` → `write_val_diagnostics` → `refit_on_train_and_val` → `save_candidate_models` → `save_best_model`. `save_best_model` nhận toàn bộ 1.006 hàng nên `train_rows` là 1.006.
 
 | Hàm | Vai trò | Đầu vào | Đầu ra | Khi nào có `ValueError` |
 | --- | --- | --- | --- | --- |
@@ -320,25 +320,29 @@ Trình tự `main` là `load_config` → `load_training_data` → `validate_labe
 | `validate_training_sample_arrays` | Kiểm tra số hàng, kiểu ID và thứ tự mã hợp lệ. | ID nhãn, ID ảnh, tên lớp, số hàng. | None nếu đạt. | ID sai shape hoặc dtype, tên lớp không phải vector Unicode khác rỗng, hoặc ID nhãn ngoài phạm vi. |
 | `load_training_data` | Đọc năm khóa cần cho huấn luyện, không cho pickle, rồi kiểm tra mảng. | Đường dẫn NPZ train, có mặc định. | Dict năm mảng. | Thiếu khóa, shape hoặc dữ liệu không hợp lệ. |
 | `validate_label_names` | Đối chiếu thứ tự tên lớp trong NPZ với dict nhãn. | Tên lớp, ánh xạ mã. | None nếu khớp. | Mã không liên tục từ 0 hoặc tên, thứ tự không khớp. |
+| `split_validation` | Tách phân tầng `val_size` hàng làm validation với seed cấu hình; cắt các mảng theo mẫu, giữ nguyên tên lớp và tên cột. | Dict dữ liệu train, cấu hình. | Hai dict train và validation. | Lớp quá ít mẫu để chia phân tầng (lỗi của scikit-learn). |
 | `build_candidate_parameter_grids` | Dựng hai lưới thông qua build_parameter_grid. | Dict cấu hình. | Dict gồm lưới SVM và cây. | — |
 | `train_candidate_model` | Dựng pipeline, chạy grid search, in thời gian và tóm tắt ứng viên. | Mô hình, trọng số, lưới, dữ liệu train, cấu hình. | Dict ứng viên với estimator và điểm. | Lỗi từ pipeline, grid search hoặc điểm không hữu hạn. |
 | `train_candidate_models` | Lặp bốn tổ hợp mô hình và trọng số theo thứ tự cố định. | Dữ liệu train, lưới theo mô hình, cấu hình tùy chọn. | Danh sách bốn dict ứng viên. | Lỗi của train_candidate_model có thể truyền lên. |
+| `score_on_validation` | Dự đoán validation bằng từng ứng viên, thêm val_accuracy và val_macro_f1 vào dict ứng viên. | Danh sách ứng viên, dữ liệu validation. | None, sửa trực tiếp ứng viên. | Lỗi dự đoán có thể truyền lên. |
 | `write_cv_summary` | Định dạng các dòng và ghi CSV qua tệp tạm. | Bốn ứng viên, thư mục kết quả. | None, cv_results.csv. | Không đúng bốn ứng viên hoặc tham số JSON không hợp lệ. |
-| `print_training_summary` | In điểm train, validation và chênh lệch macro-F1. | Danh sách ứng viên. | None, bảng stdout. | — |
+| `print_training_summary` | In điểm train, CV, validation và chênh lệch macro-F1 train trừ validation. | Danh sách ứng viên. | None, bảng stdout. | — |
 | `write_confusion_matrix_file` | Ghi bảng nhầm lẫn có index giữ tên lớp thật. | Đường dẫn, DataFrame ma trận. | None, CSV. | — |
 | `write_per_class_file` | Ghi bảng theo lớp với bốn chữ số cho các điểm. | Đường dẫn, DataFrame theo lớp. | None, CSV. | — |
-| `save_cv_diagnostic_files` | Ghi hai báo cáo CV qua thư mục tạm. | Thư mục, bảng ma trận và bảng theo lớp. | None, hai CSV CV. | — |
+| `save_cv_diagnostic_files` | Ghi bảng ma trận và bảng theo lớp qua thư mục tạm, mặc định tên tệp CV. | Thư mục, hai bảng, hai tên tệp tùy chọn. | None, hai CSV. | — |
 | `print_confusion_matrix` | Canh nhãn và số đếm thành bảng chữ. | Tên lớp, ma trận số nguyên. | None, stdout. | Tên lớp rỗng làm phép max báo lỗi. |
 | `write_cv_diagnostics` | Tạo dự đoán ngoài fold, dựng hai bảng, ghi tệp rồi in điểm và ma trận. | Ứng viên được chọn, dữ liệu train, cấu hình và thư mục. | None, hai CSV cùng điểm và ma trận stdout. | Lỗi chia fold, dự đoán hoặc nhãn có thể truyền lên. |
+| `write_val_diagnostics` | Dự đoán validation bằng ứng viên chốt, ghi val_confusion_matrix.csv và val_per_class.csv, in điểm và ma trận. | Ứng viên chốt, dữ liệu validation, thư mục. | None, hai CSV và stdout. | Lỗi dự đoán hoặc nhãn có thể truyền lên. |
+| `refit_on_train_and_val` | Clone pipeline của từng ứng viên rồi fit trên train cộng validation, giữ nguyên tham số đã chọn. | Danh sách ứng viên, dữ liệu train đầy đủ trước khi tách validation. | None, thay best_estimator trong từng ứng viên và in số hàng. | Lỗi fit có thể truyền lên. |
 | `build_best_model_info` | Lấy metadata ứng viên, thứ tự lớp theo classes_ và phiên bản scikit-learn. | Ứng viên được chọn, dữ liệu train. | Dict ghi thành JSON. | — |
 | `save_best_model` | Ghi pipeline được chọn và metadata qua thư mục tạm. | Ứng viên, thư mục, dữ liệu train. | None, tệp joblib và JSON. | Metadata JSON chứa số không hữu hạn. |
 | `build_candidate_model_path` | Đặt tên tệp từ mô hình và trọng số lớp. | Thư mục, tên mô hình, trọng số. | Path dưới candidates. | — |
 | `save_candidate_models` | Ghi từng pipeline qua thư mục tạm, rồi đặt vào candidates. | Danh sách ứng viên, thư mục kết quả. | None, các tệp joblib ứng viên. | — |
-| `main` | Nạp cấu hình và train, kiểm tra nhãn, dựng lưới và fit, ghi CV, chọn ứng viên, ghi chẩn đoán và lưu các pipeline. | — | None, báo cáo CV, JSON và pipeline. | Lỗi kiểm tra dữ liệu hoặc huấn luyện có thể truyền lên. |
+| `main` | Nạp cấu hình và train, kiểm tra nhãn, tách validation, dựng lưới và fit, chấm validation, ghi CV, chọn ứng viên, ghi chẩn đoán và lưu các pipeline. | — | None, báo cáo CV, JSON và pipeline. | Lỗi kiểm tra dữ liệu hoặc huấn luyện có thể truyền lên. |
 
 ### `scripts/evaluate.py`
 
-Chấm mô hình đã fit trên tập giữ lại. Đọc tên ứng viên đã chốt bằng CV và gắn cờ kết quả theo tên đó. [Mã nguồn](../scripts/evaluate.py)
+Chấm mô hình đã fit trên tập giữ lại. Đọc tên ứng viên đã chốt bằng validation và gắn cờ kết quả theo tên đó. [Mã nguồn](../scripts/evaluate.py)
 
 Trình tự `main` là `load_config` → `load_best_model_info` → `load_test_data` → `load_selected_candidate_name` → `score_candidates` → `write_test_results` → `write_test_diagnostics` → `print_test_summary`.
 
@@ -347,10 +351,10 @@ Trình tự `main` là `load_config` → `load_best_model_info` → `load_test_d
 | `load_best_model_info` | Đọc metadata ứng viên được chọn. | Thư mục kết quả. | Dict từ JSON. | JSON sai cú pháp hoặc gốc không phải object. |
 | `validate_test_label_names` | So nhãn test với cấu hình và tên lớp trong metadata mô hình. | Tên lớp test, ánh xạ, dict metadata. | None nếu khớp. | Mã hay thứ tự lớp không đồng nhất. |
 | `load_test_data` | Đọc năm mảng test rồi tái sử dụng các bộ kiểm tra shape và ID. | Đường dẫn NPZ test, ánh xạ, metadata. | Dict năm mảng. | Thiếu khóa, mảng sai hoặc tên lớp không khớp. |
-| `load_selected_candidate_name` | Lấy cặp định danh đã lưu từ CV. | Dict metadata mô hình. | Cặp tên mô hình và trọng số. | Thiếu trường hoặc tổ hợp không nhận diện được. |
+| `load_selected_candidate_name` | Lấy cặp định danh của ứng viên đã chốt. | Dict metadata mô hình. | Cặp tên mô hình và trọng số. | Thiếu trường hoặc tổ hợp không nhận diện được. |
 | `load_cv_scores` | Đọc và kiểm tra đủ bốn dòng CV hợp lệ rồi lập bảng tra. | Thư mục kết quả. | Dict điểm theo cặp ứng viên. | Thiếu cột, sai số dòng, trọng số sai, ứng viên lặp hoặc điểm không hợp lệ. |
 | `score_candidate` | Nạp một pipeline, dự đoán và tính điểm test dùng chung. | Đường dẫn mô hình, ma trận test, nhãn, ID lớp. | Dict predictions, test_accuracy, test_macro_f1. | Tệp mô hình thiếu, dự đoán sai shape hoặc nhãn ngoài lớp, hay dữ liệu bị pipeline từ chối. |
-| `score_candidates` | Duyệt bốn pipeline, gắn điểm CV và cờ selected_by_cv. | Dict dữ liệu test, cặp ứng viên chốt, thư mục. | Danh sách bốn dict kết quả. | Lỗi CSV CV hoặc lỗi khi chấm một ứng viên. |
+| `score_candidates` | Duyệt bốn pipeline, gắn điểm CV, validation và cờ selected_by_val. | Dict dữ liệu test, cặp ứng viên chốt, thư mục. | Danh sách bốn dict kết quả. | Lỗi CSV CV hoặc lỗi khi chấm một ứng viên. |
 | `write_test_results` | Định dạng và ghi bảng kết quả qua tệp tạm. | Danh sách kết quả, thư mục. | None, test_results.csv. | — |
 | `write_test_diagnostics` | Dựng và ghi hai bảng từ dự đoán ứng viên chốt. | Kết quả, dữ liệu test, thư mục. | Ma trận số nguyên, hai CSV test. | Lỗi dữ liệu nhãn từ hàm thống kê có thể truyền lên. |
 | `print_test_summary` | In điểm từng ứng viên rồi in ma trận của ứng viên chốt. | Kết quả, tên lớp, ma trận. | None, stdout. | — |
@@ -366,7 +370,7 @@ Trình tự `main` là `load_config` → `load_feature_metadata` → `load_cv_re
 | --- | --- | --- | --- | --- |
 | `load_feature_metadata` | Đọc riêng tên, nhóm và vùng bằng np.load không cho pickle. | Đường dẫn NPZ train. | Dict ba mảng Unicode (403,). | Thiếu khóa, sai shape hoặc dtype không phải Unicode. |
 | `load_cv_results` | Đọc bảng CV và giữ giá trị chữ none. | Thư mục kết quả. | DataFrame CV. | — |
-| `load_best_tree_pipeline` | Chọn tên cây bằng CV rồi nạp joblib trong candidates. | DataFrame CV, thư mục kết quả. | Cặp tên ứng viên và pipeline. | Bảng CV không hợp lệ hoặc tệp mô hình thiếu. |
+| `load_best_tree_pipeline` | Chọn tên cây bằng validation rồi nạp joblib trong candidates. | DataFrame CV, thư mục kết quả. | Cặp tên ứng viên và pipeline. | Bảng CV không hợp lệ hoặc tệp mô hình thiếu. |
 | `compute_importance_tables` | Lấy độ quan trọng, dựng bảng chi tiết và ba bảng tổng hợp. | Pipeline cây, dict metadata. | Dict bốn DataFrame. | Lỗi cây hoặc metadata không khớp. |
 | `write_importance_files` | Ghi bốn CSV, làm tròn 4 chữ số ở bước xuất. | Dict bảng, thư mục kết quả. | None, bốn CSV. | — |
 | `prepare_importance_summary` | Lấy 10 dòng đầu và hai bảng tổng hợp cho phần in. | Dict bốn DataFrame. | Bộ ba danh sách dòng. | — |

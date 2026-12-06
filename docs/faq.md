@@ -16,7 +16,7 @@ SVM và Decision Tree trong dự án không có tham số epoch. Phần chạy l
 
 ### Chọn tham số và mô hình thế nào?
 
-Grid search thử lưới trên tập train và dùng macro-F1 CV trung bình để chọn tham số mỗi ứng viên. Sau đó, dự án chọn ứng viên theo cùng chỉ số. Khi hòa, ưu tiên độ lệch chuẩn thấp hơn rồi dùng thứ tự ứng viên cố định. Test dành cho báo cáo sau khi chốt. [Quy tắc chọn](model-training.md#cross-validation-và-quy-tắc-chọn)
+Grid search thử lưới trên 804 ảnh train và dùng macro-F1 CV trung bình để chọn tham số mỗi ứng viên. Sau đó, dự án chấm bốn ứng viên trên 202 ảnh validation và chọn ứng viên có macro-F1 validation cao nhất. Khi hòa, ưu tiên macro-F1 CV cao hơn rồi dùng thứ tự ứng viên cố định. Sau khi chốt, bốn ứng viên học lại trên 1.006 ảnh train cộng validation với đúng tham số đã chọn. Test dành cho báo cáo sau bước đó. [Quy tắc chọn](model-training.md#train-validation-test-và-quy-tắc-chọn)
 
 ### `class_weight="balanced"` để làm gì?
 
@@ -32,19 +32,23 @@ Có 135 số đo ở vùng nghi tổn thương và 268 số đo trên toàn lá.
 
 ### Chia dữ liệu thế nào?
 
-Chia phân tầng theo lớp với tỷ lệ 75/25, seed 42, thành 1.006 train và 336 test. CV 5 fold chạy bên trong tập train và dùng mỗi `image_id` làm một nhóm. [Chia train và test](BRACOL-dataset.md#chia-train-và-test)
+Chia phân tầng theo lớp với tỷ lệ 75/25, seed 42, thành 1.006 train và 336 test. Khi huấn luyện, 1.006 ảnh train được tách phân tầng tiếp thành 804 train và 202 validation, tổng thể khoảng 60/15/25. CV 5 fold chạy bên trong 804 ảnh train và dùng mỗi `image_id` làm một nhóm. [Chia train và test](BRACOL-dataset.md#chia-train-và-test)
+
+### Vì sao tách validation từ tập train thay vì chia ba ngay từ đầu?
+
+Vector đặc trưng của mỗi ảnh chỉ được tính từ chính ảnh đó, không học tham số nào từ các ảnh khác. Vì vậy tách validation sau bước trích đặc trưng không gây rò rỉ, và về thống kê tương đương chia ba từ đầu. Cách này giữ nguyên tập test 336 ảnh để so được với lần chạy trước, và không phải trích lại đặc trưng từ ảnh. CV vẫn dùng để chọn tham số vì 202 ảnh validation quá ít để thử 32 tổ hợp; validation chỉ dùng cho một quyết định là chọn 1 trong 4 ứng viên. [Quy tắc chọn](model-training.md#train-validation-test-và-quy-tắc-chọn)
 
 ### Có quá khớp không?
 
-SVM được chọn có macro-F1 train 0,984, validation 0,821 và test 0,828, cho thấy mức quá khớp vừa phải. CV giúp đo chênh lệch, `StandardScaler` trong `Pipeline` chỉ học trên phần train của mỗi fold, còn tham số và mô hình được chọn trong tập train. [Phân tích kết quả](evaluation-results.md#phân-tích)
+SVM được chọn có macro-F1 train 0,983, CV 0,808, validation 0,838 và test 0,807, cho thấy mức quá khớp vừa phải. CV giúp đo chênh lệch, `StandardScaler` trong `Pipeline` chỉ học trên phần train của mỗi fold, còn tham số và mô hình được chọn trong tập train. [Phân tích kết quả](evaluation-results.md#phân-tích)
 
 ### Lớp nào khó nhất và vì sao?
 
-`cercospora` có F1 thấp nhất, 0,5784 trên CV và 0,6076 trên test. Mô hình hay nhầm lớp này với `rust` và `leaf_miner`. Trong CSV gốc, 52 trong 147 dòng mang nhãn chính `cercospora` còn bật cờ `rust`, gợi ý một phần ảnh có dấu hiệu đồng thời. [Ma trận và phân tích lỗi](evaluation-results.md)
+`cercospora` có F1 thấp nhất, 0,5068 trên CV, 0,5946 trên validation và 0,5588 trên test. Mô hình hay nhầm lớp này với `rust` và `leaf_miner`; trên test có 9 trong 34 ảnh bị dự đoán thành `rust`. Trong CSV gốc, 52 trong 147 dòng mang nhãn chính `cercospora` còn bật cờ `rust`, gợi ý một phần ảnh có dấu hiệu đồng thời. [Ma trận và phân tích lỗi](evaluation-results.md)
 
 ### Đặc trưng nào quan trọng và nên đọc con số ra sao?
 
-Ở cây `decision_tree_none`, nhóm màu chiếm 0,717. Cột đầu là `lesion_lab_std_l` với 0,192. Đây là độ quan trọng của một cây. Cột tương quan có thể chia sẻ điểm và hình dạng 0,000 cho biết cây này không dùng nhóm đó. Giá trị của nhóm hình dạng với SVM cần được đo riêng. [Độ quan trọng của cây](evaluation-results.md#độ-quan-trọng-đặc-trưng-của-cây)
+Ở cây `decision_tree_none`, nhóm màu chiếm 0,760. Cột đầu là `lesion_lab_std_l` với 0,218. Đây là độ quan trọng của một cây. Cột tương quan có thể chia sẻ điểm và hình dạng 0,000 cho biết cây này không dùng nhóm đó. Giá trị của nhóm hình dạng với SVM cần được đo riêng. [Độ quan trọng của cây](evaluation-results.md#độ-quan-trọng-đặc-trưng-của-cây)
 
 ### Hạn chế chính là gì?
 

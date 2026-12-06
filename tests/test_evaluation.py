@@ -30,6 +30,7 @@ def build_candidate(candidate_name, prediction, cv_macro_f1, synthetic_data):
         "model_name": model_name, "class_weight": class_weight, "best_estimator": pipeline, "best_params": {},
         "train_accuracy": 0.98765, "cv_accuracy": cv_macro_f1, "cv_accuracy_std": 0.01,
         "train_macro_f1": 0.91234, "best_cv_macro_f1": cv_macro_f1, "cv_std": 0.01, "fit_seconds": 0.1,
+        "val_accuracy": cv_macro_f1 - 0.1, "val_macro_f1": cv_macro_f1 - 0.1,
     }
 
 
@@ -123,7 +124,7 @@ def test_score_candidates_returns_four_finite_scores_in_candidate_order(syntheti
         assert np.isfinite([result["test_accuracy"], result["test_macro_f1"]]).all()
     assert [result["cv_macro_f1"] for result in results] == [0.80, 0.81, 0.82, 0.83]
     assert [result["test_accuracy"] for result in results] == [0.5, 1 / 6, 2 / 6, 0.5]
-    assert [result["selected_by_cv"] for result in results] == [False, False, False, True]
+    assert [result["selected_by_val"] for result in results] == [False, False, False, True]
 
 
 def test_selected_candidate_stays_fixed_when_test_scores_change(synthetic_data, model_dir):
@@ -135,7 +136,7 @@ def test_selected_candidate_stays_fixed_when_test_scores_change(synthetic_data, 
     assert selected_candidate == ("decision_tree", "balanced")
     assert changed_results[1]["test_accuracy"] > changed_results[3]["test_accuracy"]
     assert changed_results[3]["test_accuracy"] != original_results[3]["test_accuracy"]
-    assert [result["selected_by_cv"] for result in changed_results] == [False, False, False, True]
+    assert [result["selected_by_val"] for result in changed_results] == [False, False, False, True]
 
 
 def test_write_test_results_has_four_rows_and_one_cv_selection(synthetic_data, model_dir):
@@ -146,14 +147,15 @@ def test_write_test_results_has_four_rows_and_one_cv_selection(synthetic_data, m
         reader = csv.DictReader(results_file)
         rows = list(reader)
     assert reader.fieldnames == [
-        "model_name", "class_weight", "selected_by_cv", "train_accuracy", "cv_accuracy", "test_accuracy",
-        "train_macro_f1", "cv_macro_f1", "test_macro_f1",
+        "model_name", "class_weight", "selected_by_val", "train_accuracy", "cv_accuracy", "val_accuracy",
+        "test_accuracy", "train_macro_f1", "cv_macro_f1", "val_macro_f1", "test_macro_f1",
     ]
     assert len(rows) == 4
-    assert [row["selected_by_cv"] for row in rows] == ["False", "False", "False", "True"]
+    assert [row["selected_by_val"] for row in rows] == ["False", "False", "False", "True"]
     assert rows[3]["class_weight"] == "balanced"
     assert rows[3]["train_accuracy"] == "0.9877"
     assert rows[3]["cv_macro_f1"] == "0.8300"
+    assert rows[3]["val_macro_f1"] == "0.7300"
     assert rows[3]["test_accuracy"] == "0.5000"
 
 
@@ -182,8 +184,9 @@ def test_print_test_summary_shows_four_candidates_and_selected_matrix(synthetic_
     evaluate.print_test_summary(results, synthetic_data["label_names"], confusion_counts)
     output_lines = capsys.readouterr().out.splitlines()
     assert output_lines[0].split() == [
-        "model", "class_weight", "selected", "train_acc", "val_acc", "test_acc", "train_f1", "val_f1", "test_f1",
+        "model", "class_weight", "selected", "train_acc", "cv_acc", "val_acc", "test_acc",
+        "train_f1", "cv_f1", "val_f1", "test_f1",
     ]
-    assert output_lines[5] == "Test confusion matrix (selected by CV)"
+    assert output_lines[5] == "Test confusion matrix (selected by val)"
     assert [line.split()[2] for line in output_lines[1:5]] == ["False", "False", "False", "True"]
     assert output_lines[6].split() == ["actual", "/", "predicted", "healthy", "leaf_miner", "rust"]

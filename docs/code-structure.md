@@ -13,7 +13,7 @@ Tài liệu này dành cho người đọc biết Python và học máy, cần �
 │   ├── run_eda.py               Tổng hợp CSV nhãn và đặc trưng train, xuất báo cáo EDA.
 │   ├── train.py                Tìm siêu tham số và lưu bốn ứng viên cùng báo cáo CV.
 │   ├── evaluate.py             Chấm bốn ứng viên đã fit trên test.
-│   └── feature_importance.py   Xuất độ quan trọng của cây chọn theo CV.
+│   └── feature_importance.py   Xuất độ quan trọng của cây chọn theo validation.
 ├── src/
 │   └── coffee_leaf/
 │       ├── __init__.py         Đánh dấu package.
@@ -56,13 +56,13 @@ Tài liệu này dành cho người đọc biết Python và học máy, cần �
 └── tests/
     ├── test_data.py               Kiểm tra lọc ảnh và chia tập lặp lại được.
     ├── test_eda.py                Kiểm tra thống kê và hình EDA bằng dữ liệu tổng hợp.
-    ├── test_evaluation.py         Kiểm tra đầu vào test, điểm, báo cáo và cờ chọn CV.
+    ├── test_evaluation.py         Kiểm tra đầu vào test, điểm, báo cáo và cờ chọn theo validation.
     ├── test_extract_features.py   Kiểm tra archive, thứ tự mẫu và xử lý lỗi ảnh.
     ├── test_feature_importance.py Kiểm tra chọn cây, xếp hạng và bốn CSV.
     ├── test_features.py           Kiểm tra vector 403 số, tên cột, vùng và không sửa đầu vào.
     ├── test_features_basic.py     Kiểm tra kênh màu, mặt nạ, hình dạng và gradient.
     ├── test_metrics.py            Đối chiếu điểm và ma trận với ví dụ tính tay.
-    ├── test_models.py             Kiểm tra pipeline, CV, chọn ứng viên và lưu mô hình.
+    ├── test_models.py             Kiểm tra pipeline, CV, tách validation, chọn ứng viên và lưu mô hình.
     ├── test_plots.py              Kiểm tra bốn Figure và khả năng lưu PNG.
     ├── test_predictor.py          Tệp rỗng.
     ├── test_preprocessing.py      Kiểm tra dạng ảnh, mặt nạ và kết quả lặp lại.

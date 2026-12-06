@@ -121,12 +121,12 @@ def test_save_and_load_model_preserves_predictions(tmp_path):
         load_model(tmp_path / "missing.joblib")
 
 
-def test_select_best_candidate_breaks_ties_by_std_then_order():
+def test_select_best_candidate_ranks_by_val_then_cv_then_order():
     candidates = [
-        {"model_name": "svm", "best_cv_macro_f1": 0.80, "cv_std": 0.01},
-        {"model_name": "svm", "best_cv_macro_f1": 0.90, "cv_std": 0.06},
-        {"model_name": "decision_tree", "best_cv_macro_f1": 0.90, "cv_std": 0.02},
-        {"model_name": "decision_tree", "best_cv_macro_f1": 0.90, "cv_std": 0.02},
+        {"model_name": "svm", "val_macro_f1": 0.80, "best_cv_macro_f1": 0.95},
+        {"model_name": "svm", "val_macro_f1": 0.90, "best_cv_macro_f1": 0.70},
+        {"model_name": "decision_tree", "val_macro_f1": 0.90, "best_cv_macro_f1": 0.75},
+        {"model_name": "decision_tree", "val_macro_f1": 0.90, "best_cv_macro_f1": 0.75},
     ]
     assert train.select_best_candidate(candidates[:2]) is candidates[1]
     assert train.select_best_candidate(candidates) is candidates[2]
@@ -139,6 +139,7 @@ def create_summary_candidates():
             "model_name": model_name, "class_weight": class_weight, "best_params": {"depth": None},
             "train_accuracy": 0.93456, "cv_accuracy": 0.82346, "cv_accuracy_std": 0.02567, "train_macro_f1": 0.92344,
             "best_cv_macro_f1": 0.81234, "cv_std": 0.04321, "fit_seconds": 1.23456,
+            "val_accuracy": 0.81111, "val_macro_f1": 0.80123,
         })
     return candidates
 
@@ -151,7 +152,7 @@ def test_write_cv_summary_writes_four_rows_with_expected_columns(tmp_path):
         reader = csv.DictReader(report_file)
         assert tuple(reader.fieldnames) == (
             "model_name", "class_weight", "best_params", "train_accuracy", "cv_accuracy", "cv_accuracy_std",
-            "train_macro_f1", "best_cv_macro_f1", "cv_std", "fit_seconds",
+            "train_macro_f1", "best_cv_macro_f1", "cv_std", "fit_seconds", "val_accuracy", "val_macro_f1",
         )
         summary_rows = list(reader)
     assert len(summary_rows) == 4
@@ -159,6 +160,7 @@ def test_write_cv_summary_writes_four_rows_with_expected_columns(tmp_path):
     assert json.loads(summary_rows[0]["best_params"]) == {"depth": None}
     first_values = [summary_rows[0][key] for key in train.CV_METRIC_COLUMNS]
     assert first_values == ["0.9346", "0.8235", "0.0257", "0.9234", "0.8123", "0.0432", "1.2346"]
+    assert [summary_rows[0][key] for key in train.VAL_METRIC_COLUMNS] == ["0.8111", "0.8012"]
 
 
 def test_print_training_summary_has_four_data_rows_and_formatted_gap(capsys):
@@ -166,9 +168,9 @@ def test_print_training_summary_has_four_data_rows_and_formatted_gap(capsys):
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 5
     assert lines[0].split() == [
-        "model", "class_weight", "train_acc", "val_acc(train_cv_mean)", "train_f1", "val_f1(train_cv_mean)", "gap_f1",
+        "model", "class_weight", "train_acc", "cv_acc", "val_acc", "train_f1", "cv_f1", "val_f1", "gap_f1",
     ]
-    assert lines[1].split() == ["svm", "none", "0.935", "0.823", "0.923", "0.812", "0.111"]
+    assert lines[1].split() == ["svm", "none", "0.935", "0.823", "0.811", "0.923", "0.812", "0.801", "0.122"]
     assert lines[-1].split()[:2] == ["decision_tree", "balanced"]
 
 
@@ -181,7 +183,7 @@ def test_summarize_candidate_reads_metrics_at_best_index():
         best_index_=1, best_score_=0.84, best_estimator_=object(), best_params_={"svc__C": 1}, cv_results_=result_values,
     )
     summary = train.summarize_candidate("svm", None, search, 1.5)
-    assert set(summary) == set(train.CV_SUMMARY_COLUMNS) | {"best_estimator"}
+    assert set(summary) | set(train.VAL_METRIC_COLUMNS) == set(train.CV_SUMMARY_COLUMNS) | {"best_estimator"}
     metric_values = [summary[key] for key in train.CV_METRIC_COLUMNS]
     assert np.isfinite(metric_values).all()
     assert metric_values == [0.95, 0.85, 0.05, 0.94, 0.84, 0.04, 1.5]
@@ -253,35 +255,51 @@ def check_saved_model_info(model_directory, best_candidate, training_data):
     model_info = json.loads((model_directory / "best_model_info.json").read_text(encoding="utf-8"))
     assert set(model_info) == {
         "model_name", "class_weight", "best_params", "best_cv_macro_f1", "cv_std",
-        "train_macro_f1", "train_accuracy", "cv_accuracy",
-        "feature_count", "train_rows", "class_names", "sklearn_version",
+        "train_macro_f1", "train_accuracy", "cv_accuracy", "val_accuracy", "val_macro_f1",
+        "feature_count", "train_rows", "refit_on_train_val", "class_names", "sklearn_version",
     }
     saved_model = load_model(model_directory / "best_model.joblib")
     assert model_info["class_names"] == training_data["label_names"][saved_model.classes_].tolist()
     assert model_info["model_name"] == best_candidate["model_name"]
     assert model_info["feature_count"] == 6 and model_info["train_rows"] == 60
-    for score_name in ("train_macro_f1", "train_accuracy", "cv_accuracy"):
+    assert model_info["refit_on_train_val"] is True
+    for score_name in ("train_macro_f1", "train_accuracy", "cv_accuracy", "val_macro_f1"):
         assert model_info[score_name] == best_candidate[score_name]
 
 
-def check_saved_cv_diagnostics(model_directory, training_data):
-    class_names = training_data["label_names"].tolist()
-    matrix_table = pd.read_csv(model_directory / "cv_confusion_matrix.csv", index_col=0)
-    per_class_table = pd.read_csv(model_directory / "cv_per_class.csv")
+def check_saved_diagnostics(model_directory, prefix, data, rows_per_class):
+    class_names = data["label_names"].tolist()
+    matrix_table = pd.read_csv(model_directory / f"{prefix}_confusion_matrix.csv", index_col=0)
+    per_class_table = pd.read_csv(model_directory / f"{prefix}_per_class.csv")
     assert matrix_table.shape == (3, 3)
     assert matrix_table.index.tolist() == matrix_table.columns.tolist() == class_names
-    assert matrix_table.to_numpy().sum() == 60
+    assert matrix_table.to_numpy().sum() == data["label_ids"].size
     assert per_class_table.columns.tolist() == ["class_name", "precision", "recall", "f1", "support"]
     assert per_class_table.shape == (3, 5)
     assert per_class_table["class_name"].tolist() == class_names
-    assert per_class_table["support"].tolist() == [20, 20, 20]
+    assert per_class_table["support"].tolist() == [rows_per_class] * 3
+
+
+def test_split_validation_is_stratified_disjoint_and_repeatable():
+    all_training_data = create_synthetic_training_data()
+    all_training_data["image_ids"] = np.arange(60)
+    configuration = load_config("configs/default.yaml")
+    training_data, val_data = train.split_validation(all_training_data, configuration)
+    assert training_data["features"].shape == (48, 6) and val_data["features"].shape == (12, 6)
+    assert not set(training_data["image_ids"]) & set(val_data["image_ids"])
+    assert np.bincount(val_data["label_ids"]).tolist() == [4, 4, 4]
+    assert val_data["label_names"] is all_training_data["label_names"]
+    repeated_train, repeated_val = train.split_validation(all_training_data, configuration)
+    np.testing.assert_array_equal(repeated_val["image_ids"], val_data["image_ids"])
 
 
 def test_train_select_and_save_model_on_synthetic_features(tmp_path, capsys):
-    training_data = create_synthetic_training_data()
     configuration = load_config("configs/default.yaml")
+    all_training_data = create_synthetic_training_data()
+    training_data, val_data = train.split_validation(all_training_data, configuration)
     parameter_grids = create_small_parameter_grids()
     candidates = train.train_candidate_models(training_data, parameter_grids, configuration)
+    train.score_on_validation(candidates, val_data)
     candidate_order = [(candidate["model_name"], candidate["class_weight"]) for candidate in candidates]
     assert candidate_order == list(train.CANDIDATE_OPTIONS)
     assert capsys.readouterr().out.count("fit_seconds=") == 4
@@ -292,9 +310,19 @@ def test_train_select_and_save_model_on_synthetic_features(tmp_path, capsys):
     diagnostics_output = capsys.readouterr().out
     assert "Train CV out-of-fold accuracy=" in diagnostics_output
     assert "actual / predicted" in diagnostics_output
-    train.save_best_model(best_candidate, model_directory, training_data)
+    train.write_val_diagnostics(best_candidate, val_data, model_directory)
+    assert "Validation accuracy=" in capsys.readouterr().out
+    selected_params = [candidate["best_estimator"][-1].get_params() for candidate in candidates]
+    train.refit_on_train_and_val(candidates, all_training_data)
+    assert "Refit 4 candidates on 60 train+validation rows" in capsys.readouterr().out
+    for candidate, params in zip(candidates, selected_params):
+        assert candidate["best_estimator"][0].n_samples_seen_ == 60
+        assert candidate["best_estimator"][-1].get_params() == params
+    train.save_best_model(best_candidate, model_directory, all_training_data)
     assert {path.name for path in model_directory.iterdir()} == {
-        "cv_results.csv", "cv_confusion_matrix.csv", "cv_per_class.csv", "best_model.joblib", "best_model_info.json",
+        "cv_results.csv", "cv_confusion_matrix.csv", "cv_per_class.csv", "val_confusion_matrix.csv",
+        "val_per_class.csv", "best_model.joblib", "best_model_info.json",
     }
-    check_saved_cv_diagnostics(model_directory, training_data)
-    check_saved_model_info(model_directory, best_candidate, training_data)
+    check_saved_diagnostics(model_directory, "cv", training_data, 16)
+    check_saved_diagnostics(model_directory, "val", val_data, 4)
+    check_saved_model_info(model_directory, best_candidate, all_training_data)

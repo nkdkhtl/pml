@@ -92,7 +92,7 @@ def prepare_importance_summary(importance_tables):
 
 def print_importance_summary(candidate_name, summary_rows):
     feature_rows, group_rows, region_rows = summary_rows
-    print(f"Decision Tree selected by CV: {candidate_name}")
+    print(f"Decision Tree selected by val: {candidate_name}")
     print(f"{'Top 10 features':<34} {'importance':>10}")
     for feature_name, importance in feature_rows:
         print(f"{feature_name:<34} {importance:>10.3f}")

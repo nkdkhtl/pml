@@ -16,4 +16,4 @@ Dự án dùng BRACOL của Krohling, Esgario và Ventura, Mendeley Data v1 (201
 - Có 346 dòng CSV không có file ảnh khớp theo `id` và tên `<id>.jpg`.
 - Năm lớp trong cấu hình là `brown_spot`, `cercospora`, `healthy`, `leaf_miner`, `rust`.
 
-Dự án giữ 1.342 ảnh có nhãn hợp lệ và chia phân tầng thành 1.006 ảnh train, 336 ảnh test. Quy tắc nhãn, phân bố từng lớp và giới hạn metadata được ghi trong [Dữ liệu BRACOL và quy tắc xử lý](BRACOL-dataset.md).
+Dự án giữ 1.342 ảnh có nhãn hợp lệ và chia phân tầng thành 1.006 ảnh train, 336 ảnh test. Khi huấn luyện, 1.006 ảnh train được tách tiếp thành 804 train và 202 validation. Quy tắc nhãn, phân bố từng lớp và giới hạn metadata được ghi trong [Dữ liệu BRACOL và quy tắc xử lý](BRACOL-dataset.md).

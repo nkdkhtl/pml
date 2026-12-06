@@ -4,7 +4,7 @@ from sklearn.tree import DecisionTreeClassifier
 
 
 IMPORTANCE_SUM_TOLERANCE = 1e-6
-TREE_SCORE_COLUMNS = ("best_cv_macro_f1", "cv_std")
+TREE_SCORE_COLUMNS = ("val_macro_f1", "best_cv_macro_f1")
 
 
 def select_best_tree_name(cv_results):
@@ -25,7 +25,7 @@ def select_best_tree_name(cv_results):
     tree_results[score_columns] = tree_scores
     tree_results["class_weight_rank"] = weight_ranks
     rank_columns = [*score_columns, "class_weight_rank"]
-    ranked_trees = tree_results.sort_values(rank_columns, ascending=[False, True, True])
+    ranked_trees = tree_results.sort_values(rank_columns, ascending=[False, False, True])
     class_weight = ranked_trees.iloc[0]["class_weight"]
     return f"decision_tree_{class_weight}"
 
